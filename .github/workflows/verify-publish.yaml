@@ -31,6 +31,10 @@ jobs:
           docker pull python@sha256:a1165e272e578941b84abc79e4ab38a0305cd12803a5c4247979ac7655f4d641
           docker pull "$FWM_TEST_COLLECTOR_IMAGE"
           go test ./internal/observability -run TestCollectorLive -count=1
+      - name: Run isolated real Keycloak OIDC browser acceptance
+        run: |
+          docker pull quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69a6009bb43a94a06a945b1d3d506c76b13
+          FWM_KEYCLOAK_LIVE=1 npm --prefix web run test:keycloak
   publish:
     if: github.event_name != 'pull_request'
     needs: verify
