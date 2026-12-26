@@ -4,7 +4,7 @@ Native Go server with an embedded React console and SQLite. Phase 3 adds immutab
 
 PostgreSQL 17 connection/discovery, native Info and qualified transactional migration are available with password/SCRAM and verify-full TLS. The [Manager migration and recovery acceptance](docs/postgresql-migration-acceptance.md) records Gates E/F, conservative holds and profile limits. The [foundation acceptance](docs/postgresql-foundation-acceptance.md) retains SQLite v8 preservation and the original cancellation failure. Oracle retains its operational migration policy.
 
-Requirements: Go 1.26.9+, Node.js 22.12+ and npm for building. Make pins Go 1.26.9. The compiled console needs no Go, Node or Docker. Migration execution additionally needs an approved Flyway distribution, compatible Java and Oracle JDBC/module assets. Verification targets Linux amd64; other operating systems require acceptance.
+Requirements: Go 1.26.12+, Node.js 22.12+ and npm for building. Make pins Go 1.26.12. The compiled console needs no Go, Node or Docker. Migration execution additionally needs an approved Flyway distribution, compatible Java and Oracle JDBC/module assets. Verification targets Linux amd64; other operating systems require acceptance.
 
 ```sh
 make install

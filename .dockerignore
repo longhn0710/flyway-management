@@ -9,3 +9,4 @@ config.local.json
 *.db*
 **/master.key
 **/bootstrap.token
+.lab
