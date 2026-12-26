@@ -79,7 +79,15 @@ func TestCollectorLiveMutualTLSAndIndependentAllowlist(t *testing.T) {
 		t.Fatal(err)
 	}
 	const authImage = "python@sha256:a1165e272e578941b84abc79e4ab38a0305cd12803a5c4247979ac7655f4d641"
-	init := exec.Command("docker", "run", "--rm", "--pull=never", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory=32m", "--cpus=0.1", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--mount", "type=bind,src="+authScript+",dst=/prepare-auth.py,readonly", "--mount", "type=bind,src="+authDir+",dst=/run/collector-auth", "--env", "OTEL_EXPORTER_OTLP_HEADERS=Authorization=ApiKey%20"+fixtureKey, authImage, "python3", "-B", "/prepare-auth.py")
+	options, err := exec.Command("docker", "info", "--format", "{{json .SecurityOptions}}").Output()
+	if err != nil {
+		t.Fatal("cannot determine Docker user mapping")
+	}
+	mountUser := fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
+	if bytes.Contains(options, []byte(`"name=rootless"`)) {
+		mountUser = "0:0" // namespace root maps to the unprivileged host caller
+	}
+	init := exec.Command("docker", "run", "--rm", "--pull=never", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory=32m", "--cpus=0.1", "--user", mountUser, "--mount", "type=bind,src="+authScript+",dst=/prepare-auth.py,readonly", "--mount", "type=bind,src="+authDir+",dst=/run/collector-auth", "--env", "OTEL_EXPORTER_OTLP_HEADERS=Authorization=ApiKey%20"+fixtureKey, authImage, "python3", "-B", "/prepare-auth.py")
 	var authOutput bytes.Buffer
 	init.Stdout = &authOutput
 	init.Stderr = io.Discard
@@ -128,6 +136,9 @@ func TestCollectorLiveMutualTLSAndIndependentAllowlist(t *testing.T) {
 		"insecure: false":                  "ca_file: /fixture/ca.pem\n      insecure: false",
 	}
 	for from, to := range replacements {
+		if !strings.Contains(config, from) {
+			t.Fatal("collector template changed; refusing to start a non-isolated fixture")
+		}
 		config = strings.ReplaceAll(config, from, to)
 	}
 	if err = os.WriteFile(filepath.Join(dir, "collector.yaml"), []byte(config), 0600); err != nil {
@@ -136,7 +147,7 @@ func TestCollectorLiveMutualTLSAndIndependentAllowlist(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	name := fmt.Sprintf("fwm-collector-test-%d-%d", os.Getpid(), time.Now().UnixNano())
-	command := exec.CommandContext(ctx, "docker", "run", "--rm", "--pull=never", "--name", name, "--network", "host", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--mount", "type=bind,src="+dir+",dst=/fixture,readonly", image, "--config=/fixture/collector.yaml")
+	command := exec.CommandContext(ctx, "docker", "run", "--rm", "--pull=never", "--name", name, "--network", "host", "--user", mountUser, "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--mount", "type=bind,src="+dir+",dst=/fixture,readonly", image, "--config=/fixture/collector.yaml")
 	command.Stdout = io.Discard
 	command.Stderr = io.Discard
 	if err = command.Start(); err != nil {

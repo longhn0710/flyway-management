@@ -1,3 +1,4 @@
+import { fixtureUID } from "./docker-user";
 import { test, expect } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -94,8 +95,7 @@ test("real Keycloak OIDC browser acceptance and explicit local RBAC", async ({
   page,
 }) => {
   test.skip(!enabled, "set FWM_KEYCLOAK_LIVE=1 to run the isolated Keycloak acceptance");
-  const hostUID = process.getuid?.();
-  if (hostUID === undefined) throw new Error("Keycloak acceptance requires a POSIX host UID");
+  const hostUID = fixtureUID();
   test.setTimeout(360_000);
   page.setDefaultTimeout(15_000);
   page.setDefaultNavigationTimeout(15_000);

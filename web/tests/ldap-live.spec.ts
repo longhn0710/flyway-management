@@ -1,3 +1,4 @@
+import { fixtureUID } from "./docker-user";
 import { test, expect, request as requests } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, createHash, createPublicKey, verify } from "node:crypto";
@@ -37,8 +38,7 @@ async function privateText(path: string) {
 
 test("real OpenLDAP direct bind, Keycloak federation, signed groups and deprovisioning", async ({ page }) => {
   test.skip(!enabled, "requires the explicitly authorized LDAP lab and protected operator files");
-  const uid = process.getuid?.();
-  if (uid === undefined) throw new Error("identity acceptance requires POSIX");
+  const uid = fixtureUID();
   const operator = process.env.FWM_LDAP_OPERATOR_DIRECTORY;
   if (!operator) throw new Error("FWM_LDAP_OPERATOR_DIRECTORY is required; never supply passwords in environment values");
   const endpoint = "ldaps://127.0.0.1:1636";
