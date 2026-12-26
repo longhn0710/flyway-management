@@ -304,7 +304,11 @@ test("real OpenLDAP direct bind, Keycloak federation, signed groups and deprovis
     await page.context().clearCookies(); await page.goto(`${managerURL}/login`);
     await page.getByLabel("Username").fill("local-admin"); await page.getByRole("textbox", { name: "Password" }).fill(localPassword);
     await page.getByRole("button", { name: /^Sign in$/ }).click(); await expect.poll(() => new URL(page.url()).pathname).toBe("/runs");
-    evidence.localAdminFallback = true; evidence.grantsAndProdPreserved = true; evidence.localRegistrySchema = 8;
+    evidence.localAdminFallback = true; evidence.grantsAndProdPreserved = true;
+    const health = await page.request.get(`${managerURL}/api/v1/health`);
+    expect(health.ok()).toBe(true);
+    evidence.localRegistrySchema = (await health.json()).data.schema_version;
+    expect(evidence.localRegistrySchema).toBe(10);
     const evidenceDir = process.env.FWM_LDAP_EVIDENCE || join(tmpdir(), `fwm-ldap-evidence-${process.pid}`);
     await mkdir(evidenceDir, { recursive: true, mode: 0o700 }); await chmod(evidenceDir, 0o700);
     await page.screenshot({ path: join(evidenceDir, "local-admin-after-federation.png"), fullPage: true });

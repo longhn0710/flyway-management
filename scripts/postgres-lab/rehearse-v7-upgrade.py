@@ -229,7 +229,7 @@ def main() -> int:
             "execution_started": False,
             "private_evidence_directory": str(work),
         })
-        print("Upgrade rehearsal failed during the v8 open or original-key credential validation; private logs retained. No alternate key was sought.", file=sys.stderr)
+        print("Upgrade rehearsal failed during the v10 open or original-key credential validation; private logs retained. No alternate key was sought.", file=sys.stderr)
         return completed.returncode or 1
 
     upgraded = open_ro(data_db)
@@ -251,9 +251,9 @@ def main() -> int:
                 where = "WHERE version BETWEEN 1 AND 7"
                 count, digest = table_digest(upgraded, table, old_columns, where)
                 expected_count, expected_digest = table_digest_conn_seed(seed_db, table, old_columns)
-                # The v8 ledger row is the only expected additional row.
+                # Only the three new ledger rows may be added to legacy tables.
                 ledger_count = upgraded.execute("SELECT count(*) FROM schema_migrations").fetchone()[0]
-                ok = (count, digest) == (expected_count, expected_digest) and ledger_count == 8
+                ok = (count, digest) == (expected_count, expected_digest) and ledger_count == 10
             else:
                 count, digest = table_digest(upgraded, table, old_columns)
                 ok = count == baseline[table]["rows"] and digest == baseline[table]["sha256"]
@@ -265,19 +265,33 @@ def main() -> int:
         new_tables = sorted(set(after_tables) - set(legacy_tables))
         integrity = upgraded.execute("PRAGMA integrity_check").fetchone()[0].decode("utf-8")
         fk_violations = upgraded.execute("SELECT count(*) FROM pragma_foreign_key_check").fetchone()[0]
-        migration8 = upgraded.execute("SELECT name,checksum FROM schema_migrations WHERE version=8").fetchone()
-        if migration8 is not None:
-            migration8 = tuple(value.decode("utf-8") if isinstance(value, bytes) else value for value in migration8)
-        migration8_expected = hashlib.sha256((ROOT / "internal/database/migrations/008_engine_profiles.sql").read_bytes()).hexdigest()
+        expected = {
+            version: (name, sha256(ROOT / "internal/database/migrations" / name))
+            for version, name in enumerate((
+                "008_engine_profiles.sql",
+                "009_project_deployments.sql",
+                "010_oracle_corrections.sql",
+            ), start=8)
+        }
+        actual = {
+            version: (name.decode(), checksum.decode())
+            for version, name, checksum in upgraded.execute(
+                "SELECT version,name,checksum FROM schema_migrations WHERE version>7"
+            )
+        }
         credentials = upgraded.execute("SELECT count(*) FROM credential_secrets").fetchone()[0]
     finally:
         upgraded.close()
 
     passed = (
-        after_version == 8 and len(legacy_tables) == 34 and len(after_tables) == 35
-        and new_tables == ["target_connection_profiles"] and all_equal
+        after_version == 10 and len(legacy_tables) == 34
+        and new_tables == sorted([
+            "target_connection_profiles", "project_identity_memberships", "project_stream_owners",
+            "deployment_targets", "deployment_grants", "token_deployment_scopes", "project_artifacts",
+            "migration_preflights", "project_migration_runs", "execution_records", "oracle_correction_approvals",
+        ]) and all_equal
         and integrity == "ok" and fk_violations == 0
-        and migration8 is not None and migration8[0] == "008_engine_profiles.sql" and migration8[1] == migration8_expected
+        and actual == expected
         and source_after == source_before and key_after == key_before
     )
     payload = {
@@ -296,7 +310,7 @@ def main() -> int:
         "new_tables": new_tables,
         "legacy_target_columns_preserved": table_results.get("database_targets", {}).get("preserved", False),
         "migration_ledger_v1_v7_preserved": table_results.get("schema_migrations", {}).get("preserved", False),
-        "migration_008_checksum_matches_source": bool(migration8 is not None and migration8[1] == migration8_expected),
+        "migrations_008_to_010_match_source": actual == expected,
         "encrypted_credentials": {"count": credentials, "original_key_decryption": "all passed"},
         "integrity_check": integrity,
         "foreign_key_violations": int(fk_violations),
@@ -312,7 +326,7 @@ def main() -> int:
     if not passed:
         print(f"Upgrade preservation checks failed; sanitized evidence: {REPORT}", file=sys.stderr)
         return 1
-    print(f"PASS: v7 populated-copy upgrade to v8; {payload['preserved_tables']} tables and {preserved_rows} rows preserved; {credentials} credentials decrypted. Evidence: {REPORT}")
+    print(f"PASS: v7 populated-copy upgrade to v10; {payload['preserved_tables']} tables and {preserved_rows} rows preserved; {credentials} credentials decrypted. Evidence: {REPORT}")
     return 0
 
 

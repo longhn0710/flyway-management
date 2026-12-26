@@ -11,7 +11,7 @@ set +a
 export FWM_POSTGRES_LAB=1
 export FWM_LAB_FLYWAY=/path/to/verified/flyway-13.10.3/flyway
 export FWM_LAB_EVIDENCE=/private/path/to/evidence
-GOTOOLCHAIN=go1.26.9 go test ./internal/core -run '^TestPostgreSQLRealConnectionAndInfo$' -count=1 -v
+GOTOOLCHAIN=go1.26.12 go test ./internal/core -run '^TestPostgreSQLRealConnectionAndInfo$' -count=1 -v
 make build
 (cd web && npx playwright test --config=playwright.postgresql.config.ts)
 ```
@@ -34,8 +34,8 @@ This standalone stage does **not** qualify Manager migration or recovery. Its un
 # Keep the PG* variables and pinned runtime from the setup above.
 export FWM_POSTGRES_MIGRATION_LAB=1
 export FWM_LAB_EVIDENCE=/private/path/to/new-manager-evidence
-GOTOOLCHAIN=go1.26.9 go test ./internal/core -run '^TestPostgreSQLManagerMigrationLive$' -count=1 -timeout=45m -v
-GOTOOLCHAIN=go1.26.9 go test ./internal/flyway -run '^TestPostgreSQLGuardLive' -count=1 -v
+GOTOOLCHAIN=go1.26.12 go test ./internal/core -run '^TestPostgreSQLManagerMigrationLive$' -count=1 -timeout=45m -v
+GOTOOLCHAIN=go1.26.12 go test ./internal/flyway -run '^TestPostgreSQLGuardLive' -count=1 -v
 make build
 export FWM_MANAGER_CANDIDATE="$PWD/bin/flyway-manager"
 export FWM_LAB_EVIDENCE=/private/path/to/new-browser-evidence
@@ -50,6 +50,6 @@ Existing Oracle tests remain regression evidence for Oracle. PostgreSQL has no g
 
 Tests deliberately retain the disposable PostgreSQL databases for inspection. Do not drop them or remove private Manager journals until evidence is retained. No cleanup or hold-release is automatic. The original existing Oracle lab, registry and external encryption key are outside these scripts' scope.
 
-The populated-v7 rehearsal is separate. `rehearse-v7-upgrade.py --help` documents explicit backup, key and report inputs. It copies a stopped local backup into a private seed, uses SQLite's backup API, upgrades only the disposable copy and validates all original rows and encrypted credentials. It never starts a migration worker or Oracle adapter. Protect the original external key; v8 has no downgrade migration.
+The populated-v7 rehearsal is separate. `rehearse-v7-upgrade.py --help` documents explicit backup, key and report inputs. It copies a stopped local backup into a private seed, uses SQLite's backup API, upgrades only the disposable copy and validates all original rows and encrypted credentials. It never starts a migration worker or Oracle adapter. Protect the original external key; the rehearsal checks v8 through v10 and there is no downgrade migration.
 
 When all evidence has been retained, `teardown.sh` removes only this named lab container, its attached disposable data volume and its private state directory. It is an explicit cleanup action; evidence under that state directory must be copied to a protected destination first.
