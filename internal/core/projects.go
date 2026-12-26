@@ -31,8 +31,8 @@ type ProjectDeleteInput struct {
 	ConfirmationName string `json:"confirmation_name"`
 }
 
-// DeleteProject removes only empty project metadata. Runs are target/schema-scoped
-// and audit rows retain their target identifiers. Never detach memberships here:
+// DeleteProject removes only empty project metadata. API v2 deployment ownership
+// and identity memberships are independent of legacy resource grouping. Never detach memberships here:
 // their absence is checked under the same write lock as deletion/audit.
 func (s *Service) DeleteProject(ctx context.Context, t Trace, pid string, in ProjectDeleteInput) error {
 	if e := requireAdmin(t.Actor); e != nil {
@@ -52,6 +52,16 @@ func (s *Service) DeleteProject(ctx context.Context, t Trace, pid string, in Pro
 		}
 		if members != 0 {
 			return conflict("Remove all project memberships before deleting. Unarchive the project first if its membership is read-only.")
+		}
+		var linked bool
+		if e := tx.QueryRowContext(ctx, `SELECT
+			EXISTS(SELECT 1 FROM project_identity_memberships WHERE project_id=?1) OR
+			EXISTS(SELECT 1 FROM project_stream_owners WHERE project_id=?1) OR
+			EXISTS(SELECT 1 FROM deployment_targets WHERE project_id=?1)`, pid).Scan(&linked); e != nil {
+			return e
+		}
+		if linked {
+			return conflict("This project has identity memberships or owns deployment streams. Archive it to preserve those links.")
 		}
 		_, e := tx.ExecContext(ctx, `DELETE FROM projects WHERE id=?`, pid)
 		return e

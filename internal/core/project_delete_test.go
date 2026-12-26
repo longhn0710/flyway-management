@@ -200,3 +200,38 @@ func projectDeleteSnapshot(t *testing.T, db *sql.DB, deletedID string, auditMax 
 	}
 	return out
 }
+
+func TestDeleteProjectProtectsExternalLinks(t *testing.T) {
+	f, _, d := externalFixture(t)
+	aid := externalUpload(t, f, d, "V1__protected.sql")
+	_, err := f.db.SQL.Exec("UPDATE deployment_targets SET active=0 WHERE id=?", d.ID)
+	must(t, err)
+	status(t, f.s.DeleteProject(testCtx, f.trace(), d.ProjectID, ProjectDeleteInput{"external"}), 409)
+	var linked int
+	must(t, f.db.SQL.QueryRow("SELECT count(*) FROM project_artifacts WHERE project_id=? AND artifact_id=?", d.ProjectID, aid).Scan(&linked))
+	if linked != 1 {
+		t.Fatal("lost immutable artifact attribution")
+	}
+
+	p, err := f.s.SaveProject(testCtx, f.trace(), "", ProjectInput{Name: "Identities"})
+	must(t, err)
+	_, err = f.db.SQL.Exec("INSERT INTO project_identity_memberships(project_id,user_id) VALUES(?,?)", p.ID, f.admin.ID)
+	must(t, err)
+	status(t, f.s.DeleteProject(testCtx, f.trace(), p.ID, ProjectDeleteInput{p.Name}), 409)
+}
+
+func TestDeleteProjectRechecksSessionExpiry(t *testing.T) {
+	f := newFixture(t)
+	p, err := f.s.SaveProject(testCtx, f.trace(), "", ProjectInput{Name: "Expiry"})
+	must(t, err)
+	for _, times := range [][2]int64{{now() - 1, now()}, {now() + 3600, now() - 1900}} {
+		_, err = f.db.SQL.Exec("UPDATE sessions SET expires_at=?,last_used_at=? WHERE id=?", times[0], times[1], f.admin.SessionID)
+		must(t, err)
+		status(t, f.s.DeleteProject(testCtx, f.trace(), p.ID, ProjectDeleteInput{p.Name}), 401)
+	}
+	var count int
+	must(t, f.db.SQL.QueryRow("SELECT count(*) FROM projects WHERE id=?", p.ID).Scan(&count))
+	if count != 1 {
+		t.Fatal("expired session deleted project")
+	}
+}

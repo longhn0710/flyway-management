@@ -3249,7 +3249,7 @@ paths:
       operationId: delete_project
       description: Deletes only project metadata and atomically records project.delete audit evidence.
         Rejects any remaining membership with 409, including inactive resources and archived projects.
-        Archived membership must be cleared through the existing unarchive/edit workflow.
+        Unarchive before editing resource membership. Identity memberships and deployment stream ownership also block deletion, even for inactive deployments.
         Instances, schemas, accounts, artifacts, migration history and prior audits are preserved.
         Confirmation and membership are rechecked in the write transaction. Missing or already-deleted projects return 404.
       security:
