@@ -692,7 +692,9 @@ func TestPostgreSQLManagerMigrationLive(t *testing.T) {
 	t.Run("worker-shutdown-and-restart-held", func(t *testing.T) {
 		input := upload(t, "shutdown", map[string]string{"V1__shutdown.sql": "CREATE TABLE transient(id int); SELECT pg_sleep(90);"})
 		r := submit(t, input, "shutdown")
-		deadline := time.Now().Add(60 * time.Second)
+		// Match the normal wait budget for hashing, inspection and CLI startup.
+		// Shutdown, transaction and journal deadlines below remain independent.
+		deadline := time.Now().Add(150 * time.Second)
 		active := false
 		for time.Now().Before(deadline) {
 			if query(t, dbName, "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND application_name LIKE 'fwm_%' AND state='active' AND query LIKE '%pg_sleep(90)%'") == "1" {

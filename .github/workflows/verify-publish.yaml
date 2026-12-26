@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: '1.26.9'
+          go-version: '1.26.12'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
@@ -23,6 +23,18 @@ jobs:
       - run: npm --prefix web ci
       - run: npx --prefix web playwright install --with-deps chromium
       - run: make check test-race test-e2e test-openapi security
+      - name: Verify pinned Collector mTLS and independent event allowlist
+        env:
+          FWM_TEST_COLLECTOR_IMAGE: otel/opentelemetry-collector-contrib@sha256:1175b03003053962012f5a231f5567f66a3e8fdb960c7835c0e48f7aa1555806
+        run: |
+          python3 -m unittest discover -s deploy/observability -p 'test_*.py'
+          docker pull python@sha256:a1165e272e578941b84abc79e4ab38a0305cd12803a5c4247979ac7655f4d641
+          docker pull "$FWM_TEST_COLLECTOR_IMAGE"
+          go test ./internal/observability -run TestCollectorLive -count=1
+      - name: Run isolated real Keycloak OIDC browser acceptance
+        run: |
+          docker pull quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69a6009bb43a94a06a945b1d3d506c76b13
+          FWM_KEYCLOAK_LIVE=1 npm --prefix web run test:keycloak
   publish:
     if: github.event_name != 'pull_request'
     needs: verify

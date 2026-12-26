@@ -35,8 +35,8 @@ func TestPostgreSQLFoundationV7UpgradeRehearsal(t *testing.T) {
 		t.Fatalf("open and upgrade private v7 copy: %v", err)
 	}
 	defer db.Close()
-	if db.SchemaVersion != 8 {
-		t.Fatalf("upgraded schema version = %d, want 8", db.SchemaVersion)
+	if db.SchemaVersion != 10 {
+		t.Fatalf("upgraded schema version = %d, want 10", db.SchemaVersion)
 	}
 	service, err := NewWithMasterKeyFile(ctx, db, dataDir, "", keyPath)
 	if err != nil {
@@ -52,11 +52,11 @@ func TestPostgreSQLFoundationV7UpgradeRehearsal(t *testing.T) {
 	if err := db.SQL.QueryRowContext(ctx, "SELECT count(*) FROM credential_secrets").Scan(&credentialCount); err != nil {
 		t.Fatal("count preserved credentials")
 	}
-	if err := db.SQL.QueryRowContext(ctx, "SELECT count(*) FROM schema_migrations WHERE version BETWEEN 1 AND 8").Scan(&ledgerCount); err != nil {
+	if err := db.SQL.QueryRowContext(ctx, "SELECT count(*) FROM schema_migrations WHERE version BETWEEN 1 AND 10").Scan(&ledgerCount); err != nil {
 		t.Fatal("count schema migration ledger")
 	}
-	if ledgerCount != 8 {
-		t.Fatalf("migration ledger rows 1 through 8 = %d", ledgerCount)
+	if ledgerCount != 10 {
+		t.Fatalf("migration ledger rows 1 through 10 = %d", ledgerCount)
 	}
 	var integrity string
 	if err := db.SQL.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity); err != nil || integrity != "ok" {
@@ -66,5 +66,5 @@ func TestPostgreSQLFoundationV7UpgradeRehearsal(t *testing.T) {
 	if err := db.SQL.QueryRowContext(ctx, "SELECT count(*) FROM pragma_foreign_key_check").Scan(&foreignKeyViolations); err != nil || foreignKeyViolations != 0 {
 		t.Fatal("upgraded SQLite foreign-key check failed")
 	}
-	t.Logf("schema v8 opened; encrypted credentials validated=%d; execution configured=false", credentialCount)
+	t.Logf("schema v10 opened; encrypted credentials validated=%d; execution configured=false", credentialCount)
 }

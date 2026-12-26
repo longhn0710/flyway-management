@@ -260,5 +260,16 @@ func (s *Service) OIDCCallback(ctx context.Context, t Trace, state, cookie, code
 		return failure()
 	}
 	t.Actor = Actor{ID: u.ID, Name: u.Username, Kind: "user", Role: u.Role}
-	return s.createSession(ctx, t, nil, "auth.oidc")
+	// The network exchange can outlive a provider change. Check again under
+	// the same write lock that creates the session, after the last network call.
+	return s.createSession(ctx, t, func(tx *sql.Tx) error {
+		current, err := s.settingsFrom(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if current.OIDC != cfg.OIDC {
+			return unauthorized()
+		}
+		return nil
+	}, "auth.oidc")
 }

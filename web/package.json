@@ -9,7 +9,9 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:keycloak": "playwright test --config=playwright.keycloak.config.ts",
+    "test:ldap": "playwright test --config=playwright.ldap.config.ts"
   },
   "dependencies": {
     "@fontsource/geist": "^5.2.0",

@@ -32,7 +32,7 @@ To run the optional **offline** compatibility regression with an approved local 
 
 ```sh
 FLYWAY_TEST_RUNTIME_CONFIG=/private/runtime-config.json \
-  GOTOOLCHAIN=go1.26.9 go test ./internal/flyway -run TestActualFlywayConfigurationLoader -v
+  GOTOOLCHAIN=go1.26.12 go test ./internal/flyway -run TestActualFlywayConfigurationLoader -v
 ```
 
 The JSON file contains a `flyway` object with the usual executable/version/manifest pin. The test first checks the complete distribution and exact version, compiles a small Java probe in a temporary directory, and invokes the actual Flyway `ModernConfigurationManager` with synthetic credentials. It compares password digests and parsed connection/policy fields, including disabled SQL*Plus. It performs no download, database connection or SQL. Without the opt-in variable it skips; ordinary serialization, fail-closed validation, private-invocation and redaction regressions still run. Live Oracle Free application acceptance is recorded in [the lab report](../../docs/oracle-free-lab-acceptance.md); Oracle 19c/21c acceptance remains independent.

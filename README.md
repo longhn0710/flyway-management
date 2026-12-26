@@ -4,7 +4,7 @@ Native Go server with an embedded React console and SQLite. Phase 3 adds immutab
 
 PostgreSQL 17 connection/discovery, native Info and qualified transactional migration are available with password/SCRAM and verify-full TLS. The [Manager migration and recovery acceptance](docs/postgresql-migration-acceptance.md) records Gates E/F, conservative holds and profile limits. The [foundation acceptance](docs/postgresql-foundation-acceptance.md) retains SQLite v8 preservation and the original cancellation failure. Oracle retains its operational migration policy.
 
-Requirements: Go 1.26.9+, Node.js 22.12+ and npm for building. Make pins Go 1.26.9. The compiled console needs no Go, Node or Docker. Migration execution additionally needs an approved Flyway distribution, compatible Java and Oracle JDBC/module assets. Verification targets Linux amd64; other operating systems require acceptance.
+Requirements: Go 1.26.12+, Node.js 22.12+ and npm for building. Make pins Go 1.26.12. The compiled console needs no Go, Node or Docker. Migration execution additionally needs an approved Flyway distribution, compatible Java and Oracle JDBC/module assets. Verification targets Linux amd64; other operating systems require acceptance.
 
 ```sh
 make install
@@ -29,6 +29,8 @@ make dev-web  # 127.0.0.1:5173, /api proxied to Go
 ```
 
 Configuration loads defaults, then an optional JSON file selected by `FLYWAY_MANAGER_CONFIG`, then environment overrides. See [config.example.json](config.example.json).
+
+Optional [structured event export](docs/elastic-cloud-integration.md) is disabled by default. Its scoped Collector proposal uses mutual TLS and bounded queues; SQLite remains authoritative and external outages do not block execution. Elastic ingestion and deployment require separate acceptance and authorization.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -168,6 +170,8 @@ Phase 4 deployment results and immutable revisions: [homelab acceptance](docs/ph
 ### Projects and native Flyway Info
 
 Use **Projects** to group existing schema or instance references across environments. Administrators manage membership and archive/restore projects; assignment grants no access. Project history uses current membership and existing read permissions, while each run keeps its immutable original destination and actor snapshot.
+
+Administrators can delete an empty project by typing its exact current name. Projects with any membership are blocked, including archived or inactive-resource memberships. Archive projects with identity memberships or deployment stream ownership to preserve their API v2 links. Deletion removes project metadata and records an audit event; database resources, migration history and prior audits are retained. See the [Phase 9 plan](docs/phase9-enterprise-integrations.md) for integration scope and release boundaries.
 
 Open **Flyway Info** from a schema, project resource or migration run to inspect the native migration table independently of execution logs. Recorded views show source, artifact and capture time. Authorized operators can select a mapped execution account and immutable artifact and run a bounded, read-only native `info` refresh. Migration/repair commands and stream safety checks remain unchanged. Pending/Missing and other resolver states depend on the captured migration files; the interface does not claim external artifact completeness.
 

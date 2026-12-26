@@ -1,7 +1,7 @@
 .PHONY: install dev-web dev-api build run check test-e2e test-race test-openapi security
 
 # Pin the patched toolchain even when the caller sets GOTOOLCHAIN=local.
-export GOTOOLCHAIN := go1.26.9
+export GOTOOLCHAIN := go1.26.12
 
 install:
 	npm --prefix web ci

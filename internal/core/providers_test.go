@@ -300,12 +300,13 @@ func coreLDAPOp(c net.Conn, id int64, op *ber.Packet) {
 }
 
 type coreOIDCFixture struct {
-	server    *httptest.Server
-	key       *rsa.PrivateKey
-	badKey    *rsa.PrivateKey
-	caFile    string
-	challenge string
-	nonce     string
+	server     *httptest.Server
+	key        *rsa.PrivateKey
+	badKey     *rsa.PrivateKey
+	caFile     string
+	challenge  string
+	nonce      string
+	onExchange func()
 }
 
 func newCoreOIDCFixture(t *testing.T) *coreOIDCFixture {
@@ -329,6 +330,9 @@ func newCoreOIDCFixture(t *testing.T) *coreOIDCFixture {
 			pub := f.key.PublicKey
 			_, _ = fmt.Fprintf(w, `{"keys":[{"kty":"RSA","use":"sig","kid":"core-key","alg":"RS256","n":%q,"e":%q}]}`, base64.RawURLEncoding.EncodeToString(pub.N.Bytes()), base64.RawURLEncoding.EncodeToString(coreBigEndianInt(pub.E)))
 		case "/token":
+			if f.onExchange != nil {
+				f.onExchange()
+			}
 			_ = r.ParseForm()
 			id, secret, ok := r.BasicAuth()
 			if !ok || id != "flyway-test" || secret != "oidc-client-secret" || oauth2.S256ChallengeFromVerifier(r.Form.Get("code_verifier")) != f.challenge {
