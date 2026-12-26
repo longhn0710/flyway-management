@@ -440,3 +440,53 @@ func TestPipelineDisabledInvalidAndUntrustedTLS(t *testing.T) {
 		t.Fatal("export shutdown was unbounded")
 	}
 }
+
+func TestSlowCollectorAndDisconnectLeaveAuditAvailable(t *testing.T) {
+	f := newEventFixture(t)
+	arrived, release := make(chan struct{}, 1), make(chan struct{})
+	server, cfg := mutualTLSFixture(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case arrived <- struct{}{}:
+		default:
+		}
+		<-release
+		// Drop the connection without sending a response.
+		panic(http.ErrAbortHandler)
+	}))
+	defer server.Close()
+	defer close(release)
+	missing := cfg
+	missing.ClientCertificateFile = filepath.Join(f.dir, "missing.pem")
+	if p, err := Start(context.Background(), missing, f.dir, f.db.InstallationID, nil); err == nil || p != nil {
+		t.Fatal("missing client certificate was accepted")
+	}
+	p, err := Start(context.Background(), cfg, f.dir, f.db.InstallationID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	project := f.project(t, "Before disconnect")
+	select {
+	case <-arrived:
+	case <-time.After(8 * time.Second):
+		t.Fatal("no mTLS export to stalled receiver")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := f.service.DeleteProject(ctx, f.trace, project.ID, core.ProjectDeleteInput{ConfirmationName: project.Name}); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := f.db.SQL.QueryRowContext(ctx, "SELECT count(*) FROM audit_events WHERE action='project.delete' AND target=?", project.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatal("local deletion did not commit while collector stalled", err)
+	}
+	server.CloseClientConnections()
+	done := make(chan struct{})
+	go func() { p.Close(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(4 * time.Second):
+		t.Fatal("collector disconnect blocked shutdown")
+	}
+	f.project(t, "After disconnect")
+}
