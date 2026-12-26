@@ -78,3 +78,38 @@ func TestOIDCPendingFlowRejectedAfterProviderDisableOrReplacement(t *testing.T) 
 		})
 	}
 }
+
+func TestOIDCProviderChangedDuringTokenExchange(t *testing.T) {
+	f := newFixture(t)
+	idp := newCoreOIDCFixture(t)
+	defer idp.server.Close()
+	settings := AuthSettings{LocalEnabled: true, OIDC: OIDCSettings{Enabled: true, Issuer: idp.server.URL, ClientID: "flyway-test", ClientSecret: "oidc-client-secret", RedirectURL: "https://manager.example/api/v1/auth/oidc/callback", CAFile: idp.caFile}}
+	_, err := f.s.UpdateSettings(testCtx, f.trace(), settings)
+	must(t, err)
+	user, err := f.s.CreateUser(testCtx, f.trace(), UserInput{Username: "retired", Provider: "oidc", Issuer: idp.server.URL, Subject: "oidc-subject-alice", Role: "Admin"})
+	must(t, err)
+	location, cookie, err := f.s.OIDCStart(testCtx)
+	must(t, err)
+	auth, err := url.Parse(location)
+	must(t, err)
+	idp.challenge, idp.nonce = auth.Query().Get("code_challenge"), auth.Query().Get("nonce")
+	changed := make(chan error, 1)
+	idp.onExchange = func() {
+		settings.OIDC.Enabled = false
+		_, e := f.s.UpdateSettings(testCtx, f.trace(), settings)
+		changed <- e
+	}
+	_, raw, err := f.s.OIDCCallback(testCtx, Trace{}, auth.Query().Get("state"), cookie, "good")
+	select {
+	case e := <-changed:
+		must(t, e)
+	default:
+		t.Fatal("token exchange was not reached")
+	}
+	status(t, err, 401)
+	var sessions int
+	must(t, f.db.SQL.QueryRow("SELECT count(*) FROM sessions WHERE user_id=?", user.ID).Scan(&sessions))
+	if raw != "" || sessions != 0 {
+		t.Fatal("stale authority issued a session")
+	}
+}

@@ -129,6 +129,7 @@ test("real Keycloak OIDC browser acceptance and explicit local RBAC", async ({
     prodGrantsRemainExplicitlyFalse: false,
     inactiveUserRejected: false,
     localLogoutRevokedManagerSession: false,
+    replacedProviderRejected: false,
     localAdminFallbackDuringProviderOutage: false,
     upstreamLogout: "not implemented; Manager logout ends the local Manager session only",
   };
@@ -379,14 +380,14 @@ test("real Keycloak OIDC browser acceptance and explicit local RBAC", async ({
       serviceAccount,
     };
     const clientSecretFromFile = JSON.parse(await readFile(secretFile, "utf8")).clientSecret as string;
-    const settingsResponse = await page.request.put(`${managerURL}/api/v1/settings/authentication`, {
+    const configure = (provider: string) => page.request.put(`${managerURL}/api/v1/settings/authentication`, {
       headers,
       data: {
         local_enabled: true,
         ldap: { enabled: false, subject_attribute: "entryUUID", username_attribute: "uid", display_name_attribute: "displayName" },
         oidc: {
           enabled: true,
-          issuer,
+          issuer: provider,
           client_id: clientID,
           client_secret: clientSecretFromFile,
           redirect_url: `${managerURL}/api/v1/auth/oidc/callback`,
@@ -394,9 +395,32 @@ test("real Keycloak OIDC browser acceptance and explicit local RBAC", async ({
         },
       },
     });
+    const settingsResponse = await configure(issuer);
     expect(settingsResponse.status()).toBe(200);
     expect(JSON.stringify((await settingsResponse.json()).data)).not.toContain(clientSecretFromFile);
     expect((await settingsResponse.json()).data.local_enabled).toBe(true);
+
+    // Hold the browser at the real provider while a separate local Admin
+    // changes the issuer. A valid code for the previous issuer must fail.
+    const pending = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true });
+    try {
+      const tab = await pending.newPage();
+      await tab.goto(`${managerURL}/api/v1/auth/oidc/start`);
+      await tab.getByLabel("Username").fill("kc-admin");
+      await tab.getByRole("textbox", { name: "Password" }).fill(adminPassword);
+      expect((await configure(issuer.replace("/realms/flyway-acceptance", "/realms/master"))).status()).toBe(200);
+      const callback = tab.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.origin === managerURL && url.pathname === "/api/v1/auth/oidc/callback" && url.searchParams.has("code");
+      });
+      await tab.getByRole("button", { name: "Sign In" }).click();
+      expect((await callback).status()).toBe(401);
+      expect((await pending.request.get(`${managerURL}/api/v1/auth/me`)).status()).toBe(401);
+      evidence.replacedProviderRejected = true;
+    } finally {
+      await pending.close();
+    }
+    expect((await configure(issuer)).status()).toBe(200);
 
     // The authorization request itself proves the real provider received S256 and
     // state/nonce. URL values are checked in memory and never emitted into evidence.

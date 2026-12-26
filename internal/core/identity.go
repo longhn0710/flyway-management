@@ -250,7 +250,17 @@ func (s *Service) Login(ctx context.Context, t Trace, in LoginInput) (SessionRes
 		return SessionResult{}, "", err
 	}
 	t.Actor = Actor{ID: u.ID, Name: u.Username, Kind: "user", Role: u.Role}
-	return s.createSession(ctx, t, nil, "auth.login")
+	return s.createSession(ctx, t, func(tx *sql.Tx) error {
+		current, err := s.settingsFrom(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if (in.Provider == "ldap" && current.LDAP != settings.LDAP) ||
+			(in.Provider == "local" && !current.LocalEnabled) {
+			return unauthorized()
+		}
+		return nil
+	}, "auth.login")
 }
 
 type SessionResult struct {
