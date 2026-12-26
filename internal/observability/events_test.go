@@ -221,7 +221,11 @@ func TestSourceOnlyNewCommittedEventsAndExplicitRedaction(t *testing.T) {
 	if _, err = s.db.Exec(`UPDATE projects SET name='must not write'`); err == nil {
 		t.Fatal("telemetry connection can write")
 	}
-	if f.db.SchemaVersion != 8 {
+	var version int
+	if err := f.db.SQL.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != f.db.SchemaVersion {
 		t.Fatal("export changed schema version")
 	}
 	if len(encoded) > 4096*len(events) {

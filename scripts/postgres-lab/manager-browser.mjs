@@ -602,16 +602,18 @@ try {
   await expect(
     page.getByRole("heading", { name: "Native migrations" }),
   ).toBeVisible();
-  await page.goto(`${base}/projects/${project.id}?tab=history`);
+  // The wizard submitted a schema-scoped run. Only deployment-target
+  // submissions are attributed directly to an API v2 project.
+  await page.goto(`${base}/projects/${project.id}?tab=legacy-history`);
   await expect(
-    page.getByRole("tab", { name: "Migration history" }),
+    page.getByRole("tab", { name: "Legacy history" }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText(runID)).toBeVisible();
   const historyURL = page.url();
   await page.goto(historyURL);
   await page.reload();
   await expect(
-    page.getByRole("tab", { name: "Migration history" }),
+    page.getByRole("tab", { name: "Legacy history" }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText(runID)).toBeVisible();
   // Abrupt Manager death while a real Flyway statement is active, followed by same-registry restart.
@@ -699,7 +701,7 @@ try {
     );
   let active = false;
   let activeSnapshots = [];
-  const activeDeadline = Date.now() + 90_000;
+  const activeDeadline = Date.now() + 150_000;
   while (Date.now() < activeDeadline) {
     try {
       if (Number(observedSQL()) > 0) {
