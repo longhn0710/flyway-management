@@ -456,6 +456,8 @@ test("real Keycloak OIDC browser acceptance and explicit local RBAC", async ({
     expect(logout.status()).toBe(200);
     expect((await page.request.get(`${managerURL}/api/v1/auth/me`)).status()).toBe(401);
     evidence.localLogoutRevokedManagerSession = true;
+    // Five Code flows plus bootstrap and fallback exceed the real address limit.
+    await new Promise((done) => setTimeout(done, 61_000));
 
     const tryLogin = async (username: string, password: string, expectedRole?: string) => {
       // Each fixture user must authenticate independently; Keycloak can make the

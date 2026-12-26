@@ -86,3 +86,15 @@ Existing Manager authentication settings, client registration, trust mounts and 
 ## Supplementary failure regressions
 
 The completion audit added direct adapter regressions for an explicitly trusted but expired certificate under both LDAPS and StartTLS, plus an outage after a successful bind. `TestLDAPRejectsExpiredTrustedCertificate` returns a sanitized failure/empty identity for both transports; `TestLDAPDirectoryOutageDoesNotReuseAuthenticatedIdentity` stops the previously working listener and proves no cached identity is returned. All LDAP tests and the full adapter race suite passed. These are private TLS/protocol fixtures, supplementing the retained real-directory federation proof; they do not claim a cluster certificate replacement, directory shutdown or shared-deployment acceptance. Production provider and execution code are unchanged.
+
+## Disposable local acceptance
+
+Build the embedded Manager first. On Linux with Docker (including rootless Docker
+with host networking), OpenSSL, Python 3, Go, Node and Playwright Chromium, run
+`python3 scripts/identity/disposable-ldap.py`. Reserve loopback port 1636.
+The fixture starts the pinned OpenLDAP image with a private temporary directory,
+an ephemeral CA, a minimal slapd configuration, three synthetic users and their
+groups. It verifies LDAPS with its own CA before invoking the real Keycloak
+federation suite. It removes the container and private material on exit.
+No operator files, shared directory, Kubernetes or existing realm are required.
+The local layout does not qualify the proposed Kubernetes bootstrap or storage.
